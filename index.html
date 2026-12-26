@@ -155,51 +155,78 @@ img,svg{max-width:100%}
 <footer><div class="wrap">Abdul Rahiman <span>Professional portfolio</span></div></footer>
 <script>const menu = document.querySelector('.menu');
 const nav = document.querySelector('#navigation');
+const header = document.querySelector('.header');
+const links = [...nav.querySelectorAll('a')];
+function closeMenu() {
+  nav.classList.remove('open');
+  menu.setAttribute('aria-expanded', 'false');
+}
+function goToSection(hash, smooth) {
+  const target = document.getElementById(hash.slice(1) || 'home');
+  if (!target) return;
+  const offset = header.getBoundingClientRect().height + 12;
+  const top = target.getBoundingClientRect().top + window.scrollY - offset;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({top: Math.max(0, top), behavior: smooth && !reduced ? 'smooth' : 'instant'});
+}
 menu.addEventListener('click', () => {
   const open = nav.classList.toggle('open');
   menu.setAttribute('aria-expanded', String(open));
 });
-nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
-  nav.classList.remove('open');
-  menu.setAttribute('aria-expanded', 'false');
-}));
-document.querySelector('#print').addEventListener('click', () => window.print());
-if ('IntersectionObserver' in window) {
-  const links = [...nav.querySelectorAll('a')];
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (!entry.isIntersecting) return;
-      links.forEach(link => {
-        const active = link.hash === '#' + entry.target.id;
-        link.classList.toggle('active', active);
-        if (active) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-      });
-    });
-  }, { rootMargin: '-15% 0px -60% 0px' });
-  document.querySelectorAll('main section[id]').forEach(section => observer.observe(section));
-}
-
-
-
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    const hash = link.getAttribute('href');
+    if (document.getElementById(hash.slice(1))) {
+      event.preventDefault();
+      closeMenu();
+      if (location.hash !== hash) history.pushState(null, '', hash);
+      goToSection(hash, true);
+      return;
+    }
+  }
+  if (!event.target.closest('.header')) closeMenu();
+});
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && nav.classList.contains('open')) {
-    nav.classList.remove('open');
-    menu.setAttribute('aria-expanded', 'false');
+    closeMenu();
     menu.focus();
   }
 });
-document.addEventListener('click', event => {
-  if (!event.target.closest('.header')) {
-    nav.classList.remove('open');
-    menu.setAttribute('aria-expanded', 'false');
-  }
+window.addEventListener('popstate', () => {
+  closeMenu();
+  goToSection(location.hash, false);
 });
-window.matchMedia('(min-width: 901px)').addEventListener('change', event => {
-  if (event.matches) {
-    nav.classList.remove('open');
-    menu.setAttribute('aria-expanded', 'false');
+window.addEventListener('load', () => {
+  if (location.hash) goToSection(location.hash, false);
+});
+document.querySelector('#print').addEventListener('click', () => window.print());
+let pending = false;
+function updateActive() {
+  const threshold = header.getBoundingClientRect().height + 36;
+  let current = 'home';
+  document.querySelectorAll('main section[id]').forEach(section => {
+    if (section.getBoundingClientRect().top <= threshold) current = section.id;
+  });
+  if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 3) current = 'contact';
+  links.forEach(link => {
+    const active = link.hash === '#' + current;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+  pending = false;
+}
+window.addEventListener('scroll', () => {
+  if (!pending) {
+    pending = true;
+    requestAnimationFrame(updateActive);
   }
-});</script>
+}, {passive:true});
+window.addEventListener('resize', () => {
+  if (window.innerWidth > 900) closeMenu();
+  updateActive();
+});
+updateActive();</script>
 
 </body></html>
